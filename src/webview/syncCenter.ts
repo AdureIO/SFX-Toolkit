@@ -72,6 +72,7 @@ import {
 	withStoredSelection,
 	rowKeyOf,
 	rowRetrieveRef,
+	applyGitKeys,
 } from "../utils/syncCenterUiPure";
 import {
 	ColumnId,
@@ -878,6 +879,16 @@ function applyMode(): void {
 	if (selrow && selrow.nextElementSibling !== card) selrow.after(card);
 }
 
+function syncOnlySelToggle(): void {
+	const b = $("onlySelToggle") as HTMLButtonElement;
+	const on = ui.filter.onlySelected;
+	b.setAttribute("aria-pressed", String(on));
+	b.classList.toggle("on", on);
+	b.disabled = selected.size === 0 && !on;
+	$("onlySelCount").textContent = String(selected.size);
+	b.title = on ? "Showing only the selected components — click to show all (Esc)" : `Show only the selected components (${selected.size})`;
+}
+
 function renderRight(): void {
 	applyMode();
 	const blocked = blockedReason();
@@ -908,6 +919,7 @@ function renderRight(): void {
 		row.querySelector<HTMLElement>("[data-selhid]")!.hidden = hiddenN === 0;
 	}
 	$("selBanner").hidden = !ui.filter.onlySelected;
+	syncOnlySelToggle();
 	$("selBannerText").textContent = selectionBannerText(mode === "delete" ? "delete" : mode, sel, taking, hiddenN);
 	for (const [id, st] of [
 		["deployBtn", d],
@@ -1937,15 +1949,20 @@ function setupEvents(): void {
 	setupRightPanel();
 }
 
+function toggleOnlySelected(): void {
+	ui.filter = { ...ui.filter, onlySelected: !ui.filter.onlySelected && selected.size > 0 };
+	bar.syncSearchInput();
+	recompute(true);
+	saveUi();
+}
+
 function setupRightPanel(): void {
 	// "Show in grid" / "Show all": the "only selected" filter.
 	document.addEventListener("click", (e) => {
 		if (!(e.target as HTMLElement).closest("[data-selsum]")) return;
-		ui.filter = { ...ui.filter, onlySelected: !ui.filter.onlySelected && selected.size > 0 };
-		bar.syncSearchInput();
-		recompute(true);
-		saveUi();
+		toggleOnlySelected();
 	});
+	$("onlySelToggle").addEventListener("click", toggleOnlySelected);
 
 	// "Show conflicts": filter to the conflicts of the selection.
 	$("right").addEventListener("click", (e) => {
@@ -1990,7 +2007,7 @@ function setupRightPanel(): void {
 	($("del-test-search") as HTMLInputElement).addEventListener("input", () => filterTestList($("del-test-list"), ($("del-test-search") as HTMLInputElement).value));
 	$("gitSelect").addEventListener("click", () => {
 		setStatus("Reading Git status…");
-		post({ command: "gitSelect" });
+		post({ command: "gitSelect", selCount: selected.size });
 	});
 
 	$("modeSeg").addEventListener("click", (e) => {
@@ -2614,31 +2631,37 @@ window.addEventListener("message", (ev) => {
 			if (m.preset) applyPreset(m.preset as WebPreset);
 			break;
 		case "modifiedKeys": {
+			if (m.cancelled) {
+				setStatus("");
+				break;
+			}
 			if (m.error) {
 				if (m.select) setStatus("Git: " + m.error);
 				break;
 			}
 			ensureRows();
-			let added = 0;
-			let found = 0;
+			const rowKeys: string[] = [];
 			for (const lk of m.keys as string[]) {
 				const rk = localKeyToRow.get(lk);
-				if (!rk) continue;
-				found++;
-				if (!selected.has(rk)) {
-					selected.add(rk);
-					added++;
-				}
+				if (rk) rowKeys.push(rk);
 			}
+			// Replacing with no match keeps the selection.
+			const g = applyGitKeys(selected, rowKeys, m.replace === true && rowKeys.length > 0);
 			if (m.select) {
 				setStatus(
-					!m.total
+					(!m.total
 						? "No changed files in Git."
-						: found === 0
+						: g.found === 0
 							? `Git: ${m.total} changed file(s). None belong to a component of this project.`
-							: `Git: ${m.total} changed file(s) → ${found} component${found === 1 ? "" : "s"} (${added} newly selected).`
+							: `Git: ${m.total} changed file(s) → ${g.found} component${g.found === 1 ? "" : "s"} (${g.added} newly selected).`) +
+						(m.replace === true && g.removed > 0 ? ` · replaced the previous selection (${g.removed} deselected)` : "")
 				);
-				if (added > 0) afterSelectionChange();
+				if (g.added > 0 || g.removed > 0) {
+					selected.clear();
+					for (const k of g.next) selected.add(k);
+					afterSelectionChange();
+					syncSelectionToUi();
+				}
 			}
 			break;
 		}

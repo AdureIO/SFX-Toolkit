@@ -69,6 +69,7 @@ ${TEST_SUITE_CSS}
             <button id="filtersToggle" class="tbtn" title="Show/hide filters" aria-label="Show/hide filters" aria-expanded="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M1.5 2h13l-5 6v5.500l-3 1.500V8z"/></svg></button>
             <span id="countInfo" class="muted cnt"></span>
             <span class="spacer"></span>
+            <button id="onlySelToggle" class="tbtn sel-toggle" aria-pressed="false" title="Show only the selected components" aria-label="Show only selected" disabled><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8.200l2.200 2.200L11 5.800"/></svg><span id="onlySelCount" class="tcount">0</span></button>
             <button id="groupToggle" class="tbtn" title="Group by type" aria-label="Group by type" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.300"><path d="M2 3.500h12M2 8h12M2 12.500h12"/><path d="M4.500 3.500v9" stroke-opacity=".0"/><rect x="2" y="2" width="5" height="3" fill="currentColor" stroke="none"/><rect x="2" y="7" width="5" height="3" fill="currentColor" stroke="none"/></svg></button>
             <button id="collapseAll" class="tbtn" title="Collapse all" aria-label="Collapse all" hidden><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/><path d="M4 2.500h8M4 13.500h8" stroke-opacity=".6"/></svg></button>
             <button id="colsBtn" class="tbtn" title="Columns: show, hide and reorder (also: right-click a column header)" aria-label="Columns" aria-haspopup="menu"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.300"><rect x="2" y="2.500" width="12" height="11" rx="1"/><path d="M6 2.500v11M10 2.500v11"/></svg></button>
@@ -127,7 +128,7 @@ ${TEST_SUITE_CSS}
             <label class="opt" title="Validate the deployment without saving changes to the org (check-only / dry run)"><input type="checkbox" id="validateOnly"><span>Validate only (dry run)<span class="sub">Check the deployment against the org without committing changes</span></span></label>
             <label class="opt" title="Only components verified equal by Compare contents are skipped."><input type="checkbox" id="skipEqualDeploy" checked><span>Skip equal components</span></label>
             <label class="opt" title="Watch file saves and update the selection with the components Git reports as changed"><input type="checkbox" id="autoGit"><span>Auto-select Git changes<span class="sub">Watch file saves and add changed components to the selection</span></span></label>
-            <button type="button" class="ghost" id="gitSelect" title="Select components changed in Git">⑂ Select changed (Git)</button>
+            <button type="button" class="ghost" id="gitSelect" title="Select the components changed in Git (asks to replace or add when something is already selected)">⑂ Select Git changes</button>
             <div class="hint conflict-note" hidden></div>
             <button type="button" class="primary wide" id="deployBtn" disabled>Deploy (0)</button>
             <div class="selrow" data-selrow hidden><button type="button" class="linkbtn selsum" data-selsum></button><span class="selhid" data-selhid hidden> · <button type="button" class="linkbtn" data-hiddenshow title="Reset the filters and show only the selected components">show</button> · <button type="button" class="linkbtn" data-hiddenclear title="Deselect the selected components the current filter hides">clear hidden</button></span></div>
@@ -241,6 +242,10 @@ button.ghost.sm.on { background: color-mix(in srgb, var(--ob-accent) 16%, transp
 .tbtn[hidden] { display: none; }
 .tbtn.on, .tbtn[aria-pressed="true"] { background: color-mix(in srgb, var(--ob-accent) 22%, transparent); }
 .tbtn svg { display: block; }
+.tbtn.sel-toggle { display: inline-flex; gap: 3px; width: auto; padding: 0 4px; }
+.tbtn:disabled { opacity: .4; cursor: default; }
+.tbtn:disabled:hover { background: transparent; }
+.tcount { font-size: 11px; font-variant-numeric: tabular-nums; }
 .selbanner { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; padding: 3px 12px; font-size: 12px; flex-shrink: 0; color: var(--vscode-editorInfo-foreground, var(--vscode-foreground)); background: color-mix(in srgb, var(--vscode-editorInfo-foreground, var(--vscode-focusBorder)) 12%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--vscode-editorInfo-foreground, var(--vscode-focusBorder)) 35%, transparent); }
 .selbanner[hidden] { display: none; }
 .selbanner .sbt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

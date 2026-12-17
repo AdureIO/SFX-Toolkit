@@ -21,6 +21,7 @@ import {
 } from "../utils/syncCenterPure";
 import { DEFAULT_FILTER, FilterContext, buildIndex, computeFacets, filterIndices, parseQuery, withinWindow } from "../utils/orgBrowser/filter";
 import {
+	applyGitKeys,
 	browseFilter,
 	buttonState,
 	choicesFromJson,
@@ -582,5 +583,36 @@ describe("deleted keys leave the selection, nothing else does", () => {
 	it("deselectKeys removes exactly the given keys and keeps hidden ones", () => {
 		const out = deselectKeys(new Set(["ApexClass:A", "ApexClass:B", "Flow:Gone"]), ["ApexClass:A", "Flow:Nope"]);
 		assert.deepStrictEqual([...out].sort(), ["ApexClass:B", "Flow:Gone"]);
+	});
+});
+
+describe("applyGitKeys", () => {
+	it("replace keeps exactly the git keys and counts the deselected", () => {
+		const r = applyGitKeys(new Set(["A", "B", "C"]), ["B", "D"], true);
+		assert.deepStrictEqual([...r.next].sort(), ["B", "D"]);
+		assert.deepStrictEqual({ found: r.found, added: r.added, removed: r.removed }, { found: 2, added: 1, removed: 2 });
+	});
+	it("add unions and removes nothing", () => {
+		const r = applyGitKeys(new Set(["A", "B"]), ["B", "D"], false);
+		assert.deepStrictEqual([...r.next].sort(), ["A", "B", "D"]);
+		assert.deepStrictEqual({ found: r.found, added: r.added, removed: r.removed }, { found: 2, added: 1, removed: 0 });
+	});
+	it("dedupes the row keys", () => {
+		const r = applyGitKeys(new Set<string>(), ["X", "X", "Y"], true);
+		assert.strictEqual(r.found, 2);
+		assert.strictEqual(r.added, 2);
+		assert.strictEqual(r.next.size, 2);
+	});
+	it("empty selection behaves the same for replace and add", () => {
+		const a = applyGitKeys(new Set<string>(), ["X"], true);
+		const b = applyGitKeys(new Set<string>(), ["X"], false);
+		assert.deepStrictEqual([...a.next], [...b.next]);
+		assert.strictEqual(a.removed, 0);
+	});
+	it("replace with empty rowKeys returns an empty next (the caller must not apply it)", () => {
+		const r = applyGitKeys(new Set(["A"]), [], true);
+		assert.strictEqual(r.next.size, 0);
+		assert.strictEqual(r.removed, 1);
+		assert.strictEqual(r.found, 0);
 	});
 });

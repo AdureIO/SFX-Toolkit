@@ -417,3 +417,14 @@ export function deselectKeys(selected: ReadonlySet<string>, keys: Iterable<strin
 	const drop = new Set(keys);
 	return new Set([...selected].filter((k) => !drop.has(k)));
 }
+
+/** Git changes → selection: `replace` swaps the selection for the matched row keys, otherwise they are added to it. */
+export function applyGitKeys(selected: ReadonlySet<string>, rowKeys: readonly string[], replace: boolean): { next: Set<string>; found: number; added: number; removed: number } {
+	const keys = new Set(rowKeys);
+	const next = replace ? new Set(keys) : new Set([...selected, ...keys]);
+	let added = 0;
+	for (const k of next) if (!selected.has(k)) added++;
+	let removed = 0;
+	for (const k of selected) if (!next.has(k)) removed++;
+	return { next, found: keys.size, added, removed };
+}

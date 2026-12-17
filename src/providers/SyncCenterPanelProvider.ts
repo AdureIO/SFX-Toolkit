@@ -439,8 +439,25 @@ export class SyncCenterPanelProvider {
 				if (typeof msg.text === "string") await vscode.env.clipboard.writeText(msg.text);
 				break;
 			case "gitSelect":
-				await this.gitSelect(true);
+			{
+				const n = Number(msg.selCount) || 0;
+				let replace = false;
+				if (n > 0) {
+					const choice = await vscode.window.showInformationMessage(
+						`${n} component(s) already selected.`,
+						{ modal: true, detail: "Replace the selection with the Git changes, or add the Git changes to it?" },
+						"Replace selection",
+						"Add to selection"
+					);
+					if (!choice) {
+						this.post({ type: "modifiedKeys", keys: [], select: false, cancelled: true });
+						break;
+					}
+					replace = choice === "Replace selection";
+				}
+				await this.gitSelect(true, replace);
 				break;
+			}
 			case "autoGit":
 				this.autoGit = msg.on === true;
 				// `restore`: the webview only tells the saved option; the first change times select (no Git read before the index is there).
@@ -987,7 +1004,7 @@ export class SyncCenterPanelProvider {
 	// ── Git ──────────────────────────────────────────────────────────────────────
 
 	/** Components git reports as changed → the webview selects them. */
-	private static async gitSelect(select: boolean): Promise<void> {
+	private static async gitSelect(select: boolean, replace = false): Promise<void> {
 		const root = this.projectDir();
 		if (!root || !this.local) {
 			this.status("Open an SFDX project to read Git changes.");
@@ -995,15 +1012,15 @@ export class SyncCenterPanelProvider {
 		}
 		try {
 			const paths = await runGitStatusSfdxPaths(root);
-			this.postModified(paths, select);
+			this.postModified(paths, select, replace);
 		} catch (e) {
 			this.post({ type: "modifiedKeys", keys: [], select, total: 0, unmatched: 0, error: String((e as Error)?.message ?? e) });
 		}
 	}
 
-	private static postModified(paths: string[], select: boolean): void {
+	private static postModified(paths: string[], select: boolean, replace = false): void {
 		const { keys, unmatched } = pathsToComponents(paths, this.relComponents());
-		this.post({ type: "modifiedKeys", keys, select, total: paths.length, unmatched: unmatched.length });
+		this.post({ type: "modifiedKeys", keys, select, total: paths.length, unmatched: unmatched.length, replace });
 	}
 
 	// ── Hidden selection prompt ──────────────────────────────────────────────────
